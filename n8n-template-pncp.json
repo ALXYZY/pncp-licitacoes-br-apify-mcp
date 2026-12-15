@@ -1,0 +1,241 @@
+{
+  "name": "Monitor Brazilian PNCP tenders daily via Apify and email",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "name": "Overview",
+      "id": "f84377a2-f8fd-4281-b197-41a2ba1c1664",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -660,
+        -300
+      ],
+      "parameters": {
+        "content": "## Daily PNCP procurement monitor\nFind tenders by state and keyword and send a digest.\n\n### Setup before activation\n1. Create an Apify account and review [pricing](https://apify.com/alx_yzy/pncp-licitacoes-br). Runs may incur charges. Request caps event charges at USD 0.11 and 20 items; other costs may apply.\n2. Configure Header Auth in Run PNCP Actor: name Authorization; value Bearer followed by your private Apify token.\n3. Configure SMTP credentials and replace both example.invalid addresses.\n4. Edit filters, approve costs, test once, then activate.",
+        "width": 580,
+        "height": 690,
+        "color": 5
+      }
+    },
+    {
+      "name": "Schedule",
+      "id": "ff0d6a02-d0e0-426f-8fe4-af440e1293f2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -20
+      ],
+      "parameters": {
+        "content": "## 1. Schedule\nDaily at 08:00 São Paulo time after activation. Import is inactive. No backfill.",
+        "width": 270,
+        "height": 350,
+        "color": 7
+      }
+    },
+    {
+      "name": "Filters",
+      "id": "a6746ff2-f099-4e47-93a9-c20736fc40f6",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        250,
+        -110
+      ],
+      "parameters": {
+        "content": "## 2. Configure filters\nEdit UF and keyword in this Code node. Default SP / informática, previous local calendar date, 20 records, 5 pages, modalities 6 and 8. Search is not exhaustive.",
+        "width": 300,
+        "height": 440,
+        "color": 7
+      }
+    },
+    {
+      "name": "Apify request",
+      "id": "0181972f-49f3-469f-8c4e-e756deaf275c",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        570,
+        -160
+      ],
+      "parameters": {
+        "content": "## 3. Run PNCP Actor\nSelect the Header Auth credential (Authorization: Bearer YOUR_APIFY_TOKEN). POST JSON to synchronous dataset endpoint. Output includes id, object, agency, UF, value, deadline and link. No automatic retry.",
+        "width": 330,
+        "height": 490,
+        "color": 7
+      }
+    },
+    {
+      "name": "Format",
+      "id": "b5288446-e8bf-4ce5-be0a-550e658dd1af",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        920,
+        -160
+      ],
+      "parameters": {
+        "content": "## 4. Filter and format\nFilter UF and accent-insensitive keyword. Deduplicate by PNCP ID within this run. Output one email digest only if matches exist. Check official notices before acting.",
+        "width": 340,
+        "height": 490,
+        "color": 7
+      }
+    },
+    {
+      "name": "Delivery",
+      "id": "a102e973-2336-49ea-b3fc-441b88849376",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1280,
+        -150
+      ],
+      "parameters": {
+        "content": "## 5. Email digest\nSet SMTP credential and replace sender and recipient. Subject and text come from prior node. Optional: replace email with Slack or Sheets with appropriate credentials. No delivery enabled on import.",
+        "width": 360,
+        "height": 480,
+        "color": 7
+      }
+    },
+    {
+      "name": "Every day",
+      "id": "a7faafac-cfc1-4ffb-b475-ef207719be01",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        40,
+        210
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Configure filters",
+      "id": "6b3737a0-9a0f-4001-829e-6ed0633b3b58",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        210
+      ],
+      "parameters": {
+        "jsCode": "const date=$now.setZone('America/Sao_Paulo').minus({days:1}).toISODate(); return [{json:{kind:'tenders',startDate:date,endDate:date,uf:'SP',keyword:'informática',modalities:[6,8],maxItems:20,maxPages:5}}];"
+      }
+    },
+    {
+      "name": "Run PNCP Actor",
+      "id": "44c9aba2-c6bc-482b-91e6-866c7a2037ab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        210
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/alx_yzy~pncp-licitacoes-br/run-sync-get-dataset-items?maxTotalChargeUsd=0.11&timeout=240",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "name": "Filter and format digest",
+      "id": "5fc23ac5-aeec-4d9d-b0f7-c6141d56f403",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        210
+      ],
+      "parameters": {
+        "jsCode": "const cfg=$('Configure filters').first().json; const plain=v=>String(v??'').normalize('NFD').replace(/\\p{Diacritic}/gu,'').toLowerCase(); const seen=new Set(); const matches=$input.all().map(i=>i.json).filter(r=>r.id&&(!cfg.uf||r.uf===cfg.uf)&&(!cfg.keyword||plain([r.object,r.agency,r.city].join(' ')).includes(plain(cfg.keyword)))&&!seen.has(r.id)&&seen.add(r.id)); if(!matches.length)return []; return [{json:{count:matches.length,subject:'PNCP: '+matches.length+' matching tenders',text:matches.map(r=>[r.id,r.object,r.agency,r.uf,r.estimatedOrContractValueBRL==null?'Value unavailable':'BRL '+r.estimatedOrContractValueBRL,r.proposalDeadline??'Deadline unavailable',r.pncpUrl].join('\\n')).join('\\n\\n'),records:matches}}];"
+      }
+    },
+    {
+      "name": "Email digest",
+      "id": "3c21ee85-9320-48ca-a623-1053015df098",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1410,
+        210
+      ],
+      "parameters": {
+        "fromEmail": "sender@example.invalid",
+        "toEmail": "recipient@example.invalid",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Every day": {
+      "main": [
+        [
+          {
+            "node": "Configure filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure filters": {
+      "main": [
+        [
+          {
+            "node": "Run PNCP Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run PNCP Actor": {
+      "main": [
+        [
+          {
+            "node": "Filter and format digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter and format digest": {
+      "main": [
+        [
+          {
+            "node": "Email digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
